@@ -1,0 +1,99 @@
+name: Carry
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+      timezone: America/Los_Angeles
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: carry
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.repository == 'townco/tsrs'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      run: ${{ steps.refresh.outputs.run }}
+    steps:
+      - name: Check out the control branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Rust
+        uses: oxc-project/setup-rust@3d6fb132fbe7cdcb66bf8ec193911c2945369d12 # v1.0.17
+        with:
+          save-cache: false
+          cache-key: carry
+
+      - name: Restore the check cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/carry/cache
+          key: carry-checks-${{ github.run_id }}
+          restore-keys: carry-checks-
+
+      - name: Refresh the stack
+        id: refresh
+        uses: gkze/carry@8f11e80d06a2af5263e9d467a8473cd1f01888ec # v0.4.0
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        with:
+          command: refresh
+          state: ${{ runner.temp }}/carry
+          token: ${{ github.token }}
+
+      - name: Upload the run
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: carry-run
+          path: ${{ runner.temp }}/carry/runs/
+          include-hidden-files: true
+
+  promote:
+    if: github.repository == 'townco/tsrs'
+    needs: refresh
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out the control branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download the run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: carry-run
+          path: ${{ runner.temp }}/carry-run
+
+      - name: Publish the stack
+        id: promote
+        uses: gkze/carry@8f11e80d06a2af5263e9d467a8473cd1f01888ec # v0.4.0
+        with:
+          command: promote
+          manifest: ${{ runner.temp }}/carry-run/${{ needs.refresh.outputs.run }}/manifest.json
+          transfer: ${{ runner.temp }}/carry-run/${{ needs.refresh.outputs.run }}/transfer.git
+          token: ${{ secrets.FORK_PUSH_TOKEN }}
+
+      - name: Start townco/town's tsrs Bump
+        if: steps.promote.outputs.promotion == 'Promoted'
+        env:
+          GH_TOKEN: ${{ secrets.TOWN_BUMP_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "${GH_TOKEN}" ]; then
+            echo "::notice::TOWN_BUMP_DISPATCH_TOKEN is not set. townco/town's daily tsrs Bump will propose the new pin."
+            exit 0
+          fi
+          if ! gh workflow run tsrs-bump.yml --repo townco/town --ref main; then
+            echo "::warning::Could not start townco/town's tsrs Bump. Its daily schedule will propose the new pin."
+          fi
