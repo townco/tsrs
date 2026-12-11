@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "upstream": {
+    "url": "https://github.com/oxc-project/tsrs.git",
+    "branch": "main"
+  },
+  "fork": {
+    "remote": "origin",
+    "branch": "town/patched"
+  },
+  "checks": {
+    "environment": [
+      "CARGO_HOME",
+      "RUSTUP_HOME",
+      "RUSTFLAGS",
+      "CARGO_TERM_COLOR"
+    ]
+  },
+  "strip": [
+    ".github/workflows"
+  ],
+  "patches": [
+    {
+      "id": "include-reasons",
+      "branch": "carry/patches/include-reasons",
+      "description": "Expose FileIncludeReason::kind and referencing_file, re-export FileIncludeKind, and keep the fileIncludeKind alias.",
+      "verify": [
+        ["cargo", "test", "--locked", "--package", "tsrs_compiler", "--test", "integration", "file_include"]
+      ]
+    },
+    {
+      "id": "checker-accessors",
+      "branch": "carry/patches/checker-accessors",
+      "requires": ["include-reasons"],
+      "description": "Expose Program::checker_count and Program::checker_index_of_file for graph-delta checker affinity.",
+      "verify": [
+        ["cargo", "test", "--locked", "--package", "tsrs_compiler", "--test", "integration", "checker_accessors"]
+      ]
+    }
+  ],
+  "verify": [
+    ["cargo", "fmt", "--all", "--check"],
+    ["cargo", "clippy", "--locked", "--all-targets", "--workspace", "--", "-D", "warnings"],
+    ["cargo", "test", "--locked", "--package", "tsrs_compiler", "--test", "integration", "file_include"],
+    ["cargo", "test", "--locked", "--package", "tsrs_compiler", "--test", "integration", "checker_accessors"]
+  ]
+}
