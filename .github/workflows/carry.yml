@@ -42,7 +42,7 @@ jobs:
 
       - name: Refresh the stack
         id: refresh
-        uses: gkze/carry@9bf122ddd971ffb648001430c7d6b382209ae03b # v0.3.1
+        uses: gkze/carry@8f11e80d06a2af5263e9d467a8473cd1f01888ec # v0.4.0
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         with:
@@ -78,7 +78,7 @@ jobs:
 
       - name: Publish the stack
         id: promote
-        uses: gkze/carry@9bf122ddd971ffb648001430c7d6b382209ae03b # v0.3.1
+        uses: gkze/carry@8f11e80d06a2af5263e9d467a8473cd1f01888ec # v0.4.0
         with:
           command: promote
           manifest: ${{ runner.temp }}/carry-run/${{ needs.refresh.outputs.run }}/manifest.json
