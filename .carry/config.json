@@ -98,6 +98,6 @@
   ],
   "repair": {
     "harness": "pi",
-    "model": "opencode/claude-sonnet-4-6"
+    "model": "opencode/claude-sonnet-5-5"
   }
 }
